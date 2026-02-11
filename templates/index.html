@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ title }}</title>
+    <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Noto Sans SC', sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            min-height: 100vh;
+            overflow-x: hidden;
+            color: white;
+        }
+
+        /* 主容器 */
+        .main-container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        /* 顶部标题 */
+        .header {
+            text-align: center;
+            padding: 20px 0;
+            background: linear-gradient(90deg, #e74c3c, #f39c12, #e74c3c);
+            background-size: 200% 100%;
+            animation: gradientShift 5s ease infinite;
+            border-radius: 15px;
+            margin-bottom: 20px;
+            box-shadow: 0 10px 30px rgba(231, 76, 60, 0.3);
+        }
+
+        @keyframes gradientShift {
+            0%, 100% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            font-weight: 900;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+            margin-bottom: 10px;
+        }
+
+        .header .theme {
+            font-size: 1.2em;
+            opacity: 0.9;
+        }
+
+        /* 舞台区域 */
+        .stage-container {
+            position: relative;
+            width: 100%;
+            height: 600px;
+            background: linear-gradient(to bottom, #0a0a0a 0%, #1a1a2e 100%);
+            border-radius: 20px;
+            overflow: hidden;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+            margin-bottom: 20px;
+        }
+
+        /* 背景动画 */
+        .stage-background {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+
+        /* 聚光灯 */
+        .spotlight {
+            position: absolute;
+            width: 150px;
+            height: 400px;
+            background: linear-gradient(to bottom, rgba(255,255,255,0.3), transparent);
+            transform-origin: top center;
+            filter: blur(20px);
+            z-index: 2;
+            pointer-events: none;
+            animation: spotlightMove 8s ease-in-out infinite;
+        }
+
+        @keyframes spotlightMove {
+            0%, 100% { transform: rotate(-15deg); }
+            50% { transform: rotate(15deg); }
+        }
+
+        /* 舞台地板 */
+        .stage-floor {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 120px;
+            background: linear-gradient(to top, rgba(26,26,46,0.9), transparent);
+            z-index: 3;
+            perspective: 500px;
+        }
+
+        .stage-floor::before {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 80px;
+            background: repeating-linear-gradient(
+                90deg,
+                transparent,
+                transparent 50px,
+                rgba(255,255,255,0.1) 50px,
+                rgba(255,255,255,0.1) 51px
+            );
+            transform: rotateX(60deg);
+            transform-origin: bottom;
+        }
+
+        /* 幕布 */
+        .curtain {
+            position: absolute;
+            top: 0;
+            width: 150px;
+            height: 100%;
+            background: linear-gradient(90deg, #8b0000, #dc143c, #8b0000);
+            z-index: 10;
+            box-shadow: 10px 0 30px rgba(0,0,0,0.5);
+        }
+
+        .curtain-left { left: 0; }
+        .curtain-right { right: 0; }
+
+        /* 内容区域 */
+        .content-area {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            z-index: 5;
+            width: 80%;
+        }
+
+        /* 节目信息 */
+        .show-info {
+            background: rgba(0,0,0,0.7);
+            padding: 30px;
+            border-radius: 15px;
+            backdrop-filter: blur(10px);
+            border: 2px solid rgba(255,255,255,0.2);
+            margin-bottom: 20px;
+        }
+
+        .show-type {
+            font-size: 1.2em;
+            color: #f39c12;
+            margin-bottom: 10px;
+            text-transform: uppercase;
+            letter-spacing: 3px;
+        }
+
+        .show-title {
+            font-size: 2.5em;
+            font-weight: 700;
+            margin-bottom: 15px;
+            text-shadow: 0 0 20px rgba(255,255,255,0.5);
+        }
+
+        .show-performers {
+            font-size: 1.3em;
+            color: #4ecdc4;
+        }
+
+        .show-description {
+            margin-top: 20px;
+            font-size: 1.1em;
+            line-height: 1.8;
+            opacity: 0.9;
+        }
+
+        /* 主持人 */
+        .host-section {
+            background: rgba(255,255,255,0.1);
+            padding: 20px;
+            border-radius: 10px;
+            margin-top: 20px;
+        }
+
+        .host-avatar {
+            font-size: 3em;
+            margin-bottom: 10px;
+        }
+
+        .host-name {
+            font-size: 1.2em;
+            font-weight: 700;
+            color: #f39c12;
+        }
+
+        .host-text {
+            font-size: 1.1em;
+            line-height: 1.8;
+            margin-top: 10px;
+            padding: 15px;
+            background: rgba(0,0,0,0.3);
+            border-radius: 10px;
+            border-left: 4px solid #f39c12;
+        }
+
+        /* 弹幕 */
+        .danmaku-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 100;
+            overflow: hidden;
+        }
+
+        .danmaku {
+            position: absolute;
+            white-space: nowrap;
+            font-size: 18px;
+            font-weight: bold;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.8);
+            animation: danmakuMove 10s linear forwards;
+        }
+
+        @keyframes danmakuMove {
+            from { transform: translateX(100vw); }
+            to { transform: translateX(-100%); }
+        }
+
+        /* 控制面板 */
+        .control-panel {
+            background: rgba(255,255,255,0.1);
+            padding: 20px;
+            border-radius: 15px;
+            margin-bottom: 20px;
+        }
+
+        .btn {
+            padding: 12px 30px;
+            font-size: 1.1em;
+            font-weight: 700;
+            border: none;
+            border-radius: 25px;
+            cursor: pointer;
+            transition: all 0.3s;
+            margin: 0 10px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #e74c3c, #f39c12);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: scale(1.05);
+            box-shadow: 0 5px 20px rgba(231, 76, 60, 0.4);
+        }
+
+        .btn-secondary {
+            background: rgba(255,255,255,0.2);
+            color: white;
+        }
+
+        .btn-secondary:hover {
+            background: rgba(255,255,255,0.3);
+        }
+
+        /* 进度条 */
+        .progress-container {
+            margin: 20px 0;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 10px;
+            background: rgba(255,255,255,0.2);
+            border-radius: 5px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #e74c3c, #f39c12);
+            border-radius: 5px;
+            transition: width 0.5s ease;
+            box-shadow: 0 0 10px rgba(231, 76, 60, 0.5);
+        }
+
+        .progress-text {
+            text-align: center;
+            margin-top: 10px;
+            font-size: 0.9em;
+            opacity: 0.8;
+        }
+
+        /* 节目单 */
+        .schedule-panel {
+            background: rgba(255,255,255,0.1);
+            padding: 20px;
+            border-radius: 15px;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .schedule-item {
+            padding: 12px;
+            margin: 8px 0;
+            background: rgba(255,255,255,0.1);
+            border-radius: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: all 0.3s;
+        }
+
+        .schedule-item:hover {
+            background: rgba(255,255,255,0.2);
+        }
+
+        .schedule-item.active {
+            background: linear-gradient(90deg, rgba(231,76,60,0.5), rgba(243,156,18,0.5));
+            border-left: 4px solid #f39c12;
+        }
+
+        .schedule-number {
+            font-weight: 700;
+            color: #f39c12;
+            margin-right: 15px;
+        }
+
+        /* 粒子效果 */
+        .particle {
+            position: absolute;
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 4;
+        }
+
+        /* 倒计时 */
+        .countdown {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 10em;
+            font-weight: 900;
+            color: #ff0000;
+            text-shadow: 0 0 30px rgba(255,0,0,0.8);
+            z-index: 50;
+            animation: countdownPulse 1s ease;
+        }
+
+        @keyframes countdownPulse {
+            0% { transform: translate(-50%, -50%) scale(0.5); opacity: 0; }
+            50% { transform: translate(-50%, -50%) scale(1.2); }
+            100% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+        }
+
+        /* 底部信息 */
+        .footer {
+            text-align: center;
+            padding: 20px;
+            opacity: 0.7;
+            font-size: 0.9em;
+        }
+
+        /* 弹幕输入 */
+        .danmaku-input-container {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        .danmaku-input {
+            flex: 1;
+            padding: 12px 20px;
+            border: none;
+            border-radius: 25px;
+            background: rgba(255,255,255,0.2);
+            color: white;
+            font-size: 1em;
+        }
+
+        .danmaku-input::placeholder {
+            color: rgba(255,255,255,0.5);
+        }
+
+        /* 观众计数 */
+        .audience-count {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(0,0,0,0.5);
+            padding: 10px 20px;
+            border-radius: 20px;
+            font-size: 0.9em;
+            z-index: 20;
+        }
+
+        /* 响应式 */
+        @media (max-width: 768px) {
+            .header h1 { font-size: 1.8em; }
+            .stage-container { height: 400px; }
+            .show-title { font-size: 1.8em; }
+            .curtain { width: 80px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="main-container">
+        <!-- 顶部标题 -->
+        <div class="header">
+            <h1>{{ title }}</h1>
+            <div class="theme">{{ theme }}</div>
+        </div>
+
+        <!-- 控制面板 -->
+        <div class="control-panel">
+            <div style="text-align: center; margin-bottom: 15px;">
+                <button class="btn btn-primary" onclick="startShow()">开始表演</button>
+                <button class="btn btn-secondary" onclick="stopShow()">停止</button>
+            </div>
+
+            <!-- 进度条 -->
+            <div class="progress-container">
+                <div class="progress-bar">
+                    <div class="progress-fill" id="progressFill" style="width: 0%"></div>
+                </div>
+                <div class="progress-text" id="progressText">准备就绪 - 等待开始</div>
+            </div>
+
+            <!-- 弹幕输入 -->
+            <div class="danmaku-input-container">
+                <input type="text" class="danmaku-input" id="danmakuInput"
+                       placeholder="发送弹幕..." maxlength="50">
+                <button class="btn btn-secondary" onclick="sendDanmaku()">发送</button>
+            </div>
+        </div>
+
+        <!-- 舞台区域 -->
+        <div class="stage-container" id="stage">
+            <!-- 背景 -->
+            <div class="stage-background" id="stageBackground"></div>
+
+            <!-- 聚光灯 -->
+            <div class="spotlight" style="left: 20%;"></div>
+            <div class="spotlight" style="left: 50%; animation-delay: 2s;"></div>
+            <div class="spotlight" style="left: 80%; animation-delay: 4s;"></div>
+
+            <!-- 舞台地板 -->
+            <div class="stage-floor"></div>
+
+            <!-- 幕布 -->
+            <div class="curtain curtain-left"></div>
+            <div class="curtain curtain-right"></div>
+
+            <!-- 观众计数 -->
+            <div class="audience-count" id="audienceCount">
+                👥 在线观众: <span id="audienceNum">0</span>
+            </div>
+
+            <!-- 内容区域 -->
+            <div class="content-area" id="contentArea">
+                <div class="show-info" id="showInfo" style="display: none;">
+                    <div class="show-type" id="showType"></div>
+                    <div class="show-title" id="showTitle"></div>
+                    <div class="show-performers" id="showPerformers"></div>
+                    <div class="show-description" id="showDescription"></div>
+                </div>
+
+                <div class="host-section" id="hostSection" style="display: none;">
+                    <div class="host-avatar" id="hostAvatar"></div>
+                    <div class="host-name" id="hostName"></div>
+                    <div class="host-text" id="hostText"></div>
+                </div>
+
+                <div style="font-size: 1.5em; opacity: 0.7;" id="waitingText">
+                    🎭 点击上方"开始表演"按钮启动AI春晚
+                </div>
+            </div>
+
+            <!-- 弹幕容器 -->
+            <div class="danmaku-container" id="danmakuContainer"></div>
+        </div>
+
+        <!-- 节目单 -->
+        <div class="schedule-panel">
+            <h3 style="margin-bottom: 15px; text-align: center;">📋 节目单</h3>
+            <div id="scheduleList"></div>
+        </div>
+
+        <!-- 底部 -->
+        <div class="footer">
+            <p>AI春晚表演系统 | 全自动运行 | 科技与传统的完美融合</p>
+        </div>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
